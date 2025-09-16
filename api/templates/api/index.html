@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>🎬 Movie Review System</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <style>
+    .card {
+      margin-bottom: 20px;
+    }
+  </style>
+</head>
+<body class="container py-4">
+
+  <h1 class="text-center mb-4">🎬 Movie Review System</h1>
+
+  <!-- ================= Movies ================= -->
+  <h2>Movies</h2>
+  <form id="movieForm" class="row g-3 mb-4">
+    <div class="col-md-4">
+      <input type="text" id="movieSearch" class="form-control" placeholder="Search by Title/Actor">
+    </div>
+    <div class="col-md-2">
+      <button type="submit" class="btn btn-primary w-100">Search</button>
+    </div>
+  </form>
+
+  <div id="moviesList" class="row"></div>
+  <nav><ul id="moviePagination" class="pagination justify-content-center"></ul></nav>
+
+  <!-- ================= Reviews ================= -->
+  <h2 class="mt-5">Reviews</h2>
+  <form id="reviewForm" class="row g-3 mb-4">
+    <div class="col-md-3">
+      <input type="text" id="reviewMovie" class="form-control" placeholder="Movie Title">
+    </div>
+    <div class="col-md-2">
+      <input type="text" id="reviewReviewer" class="form-control" placeholder="Reviewer">
+    </div>
+    <div class="col-md-2">
+      <input type="number" id="minRating" class="form-control" placeholder="Min Rating">
+    </div>
+    <div class="col-md-2">
+      <input type="number" id="maxRating" class="form-control" placeholder="Max Rating">
+    </div>
+    <div class="col-md-2">
+      <select id="reviewOrdering" class="form-select">
+        <option value="">Order By</option>
+        <option value="rating">Rating ↑</option>
+        <option value="-rating">Rating ↓</option>
+        <option value="created_at">Date ↑</option>
+        <option value="-created_at">Date ↓</option>
+      </select>
+    </div>
+    <div class="col-md-1">
+      <button type="submit" class="btn btn-success w-100">Filter</button>
+    </div>
+  </form>
+
+  <div id="reviewsList" class="row"></div>
+
+  <script>
+    const moviesList = document.getElementById("moviesList");
+    const moviePagination = document.getElementById("moviePagination");
+    const reviewsList = document.getElementById("reviewsList");
+
+    // ===== Fetch Movies =====
+    async function fetchMovies(limit=5, offset=0, search="") {
+      let url = `/api/movies/?limit=${limit}&offset=${offset}`;
+      if (search) url += `&search=${search}`;
+      const res = await fetch(url);
+      const data = await res.json();
+
+      // Display Movies
+      moviesList.innerHTML = "";
+      data.results.forEach(movie => {
+        moviesList.innerHTML += `
+          <div class="col-md-4">
+            <div class="card p-3">
+              <h5>${movie.title}</h5>
+              <p><b>Actors:</b> ${movie.actors}</p>
+              <p><b>Genre:</b> ${movie.genre ? movie.genre.name : "N/A"}</p>
+              <p><b>Release Date:</b> ${movie.release_date}</p>
+            </div>
+          </div>
+        `;
+      });
+
+      // Pagination
+      moviePagination.innerHTML = "";
+      if (data.previous) {
+        moviePagination.innerHTML += `<li class="page-item"><a class="page-link" href="#" onclick="fetchMovies(${limit}, ${Math.max(0, offset-limit)}, document.getElementById('movieSearch').value)">Previous</a></li>`;
+      }
+      moviePagination.innerHTML += `<li class="page-item active"><span class="page-link">Page ${(offset/limit)+1}</span></li>`;
+      if (data.next) {
+        moviePagination.innerHTML += `<li class="page-item"><a class="page-link" href="#" onclick="fetchMovies(${limit}, ${offset+limit}, document.getElementById('movieSearch').value)">Next</a></li>`;
+      }
+    }
+
+    // ===== Fetch Reviews =====
+    async function fetchReviews() {
+      const movie = document.getElementById("reviewMovie").value;
+      const reviewer = document.getElementById("reviewReviewer").value;
+      const minRating = document.getElementById("minRating").value;
+      const maxRating = document.getElementById("maxRating").value;
+      const ordering = document.getElementById("reviewOrdering").value;
+
+      let params = [];
+      if (movie) params.push(`movie=${movie}`);
+      if (reviewer) params.push(`reviewer=${reviewer}`);
+      if (minRating) params.push(`min_rating=${minRating}`);
+      if (maxRating) params.push(`max_rating=${maxRating}`);
+      if (ordering) params.push(`ordering=${ordering}`);
+      const url = `/api/reviews/?${params.join("&")}`;
+
+      const res = await fetch(url);
+      const data = await res.json();
+
+      reviewsList.innerHTML = "";
+      data.results.forEach(review => {
+        reviewsList.innerHTML += `
+          <div class="col-md-6">
+            <div class="card p-3">
+              <h6><b>${review.reviewer}</b> on <i>${review.movie.title}</i></h6>
+              <p><b>Rating:</b> ${review.rating} ⭐</p>
+              <p>${review.comment}</p>
+              <small class="text-muted">Reviewed at: ${review.created_at}</small>
+            </div>
+          </div>
+        `;
+      });
+    }
+
+    // ===== Form Listeners =====
+    document.getElementById("movieForm").addEventListener("submit", e => {
+      e.preventDefault();
+      fetchMovies(5, 0, document.getElementById("movieSearch").value);
+    });
+
+    document.getElementById("reviewForm").addEventListener("submit", e => {
+      e.preventDefault();
+      fetchReviews();
+    });
+
+    // Initial load
+    fetchMovies();
+    fetchReviews();
+  </script>
+
+</body>
+</html>
